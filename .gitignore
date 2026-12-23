@@ -1,0 +1,6 @@
+# Godot's editor cache and local credentials
+.godot/
+*.translation
+export_credentials.cfg
+.DS_Store
+Thumbs.db

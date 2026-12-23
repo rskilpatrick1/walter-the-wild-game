@@ -1,0 +1,4 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://art/log.gd" id="1"]
+[node name="Log" type="Node3D" groups=["logs"]]
+script = ExtResource("1")

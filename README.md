@@ -1,73 +1,57 @@
-# Walter the Wild: Run Home
+# Walter the Wild • Run Home
 
-A 3D running game based on *Walter the Wild*, for kids ages 5 to 9. Walter runs
-through the woods toward home, following the bear tracks that Major's stardust made
-glow. He dodges rocks, stumps and thorn bushes, jumps logs and streams, ducks
-branches, and collects bear tracks and stars on the way. Friends from the book drop
-in along the trail. The run ends at his house, where Mom and Dad are waiting.
+[**Play Walter the Wild in your browser**](https://rskilpatrick1.github.io/walter-the-wild-game/)
 
-## How to play
+Major’s stardust has made the bear tracks glow. Follow them through 14 stretches of woodland to Mom and Dad’s cottage. A clean run takes about a minute and a half. You can always make it home.
 
-**Play online:** https://rskilpatrick1.github.io/walter-the-wild-game/
+## Play
 
-Or download it and double-click `index.html`. It needs an internet connection the first time, to
-download its 3D engine (Three.js).
+Open the play link above in a WebGL 2 browser. The first load downloads roughly 40 MB. On phones and tablets, landscape orientation gives the clearest view of the trail.
 
-| Key | What it does |
-| :-- | :----------- |
-| Left / Right (or A / D) | Hop between the three lanes. Near a corner, they turn instead. |
-| Up (or W, Space) | Jump over logs and streams (and grab the stars above them) |
-| Down (or S) | Duck under low branches |
-| P | Pause |
-| M | All sound on or off |
-| N | Music on or off |
+For offline play on Windows, double-click **Play Walter.cmd** with Godot 4.7 installed as the `godot` command. To run from the editor, open `project.godot` and press **F5**. The scenery and characters appear when you play.
 
-On a tablet: swipe left, right, up or down. A tap jumps.
+| Action | Keyboard | Pointer or touchscreen |
+| --- | --- | --- |
+| Start or replay | Enter or Space | Press Play or Play again |
+| Move or turn | ← and → or A and D | Swipe sideways |
+| Jump | ↑, W or Space | Tap or swipe up |
+| Duck | ↓ or S | Swipe down |
+| Pause or resume | P or Esc | Use the pause and resume buttons |
+| All sound | M | Sound switch while paused |
+| Music and chase cue | N | Music switch while paused |
 
-You can't lose. Hitting something makes Walter stumble: he slows down, drops 3 bear
-tracks, and blinks for a moment while nothing can trip him again. Missing a turn
-bumps him into the bushes, then he turns anyway. At forks, the wrong way has glowing
-coyote eyes in the brambles. A clean run takes about 1 minute 35 seconds.
+## On the trail
 
-## Friends along the way (in the book's order)
+- Follow the sideways **Dodge!** arrow and the line of paw prints around boulders and stumps. They are too high to jump. Running into one stops Walter briefly, costs up to three tracks and sends him around the side. Both obstacles appear in the first two stretches. Some later obstacles leave only one lane open.
+- Change lanes to avoid thorn bushes. Jump logs and streams. Duck under low branches. Press Jump as soon as the arrow appears to queue a jump, or time it yourself closer to the obstacle. On consecutive low branches, follow each new down arrow.
+- At a turn, follow the sign and glowing paw prints. The direction keys choose a turn during the last 18 meters. Watch for glowing coyote eyes in the brambles at forks. You can correct a wrong turn. Miss the sign and Walter stumbles, then turns automatically.
+- Polly leads the way. When the Great Wolf Owl dives, press Down once after the warning. Walter stays low until the owl passes. Major waves and leaves six stars. A coyote gives chase, a black cat runs ahead, and Polly returns to point out home.
+- Bear tracks earn one point each. Stars earn five. A stumble costs up to three tracks and briefly protects Walter against another hit. His stars are safe.
+- Each replay changes the route. The best score is stored locally in `user://walter-best.cfg`, separately on each device or browser.
 
-| Who | What happens |
-| :-- | :----------- |
-| Polly | Swoops in beside Walter, whir-whir-whirs, and tells him to follow the tracks |
-| The Great Wolf Owl | Hoots from up ahead, then dives at Walter. "Duck!" flashes on screen. Press Down any time after that and Walter stays crouched until the owl has passed. |
-| Major | Stands at the trail's edge waving, hums, and leaves a line of stars |
-| The coyote | Chases Walter for a few seconds. A drum joins the music, and Walter runs faster. Then it gives up and howls. |
-| The cat | Trots ahead of Walter for a while, then darts back into the woods |
-| Polly | Comes back near the end: "I can see your house!" |
+## Editing
 
-Every run is a new route. The best score is saved in the browser.
+- `route.gd` plans the turns, encounters, collectibles and hazards. Each stretch uses local coordinates, with forward along negative Z.
+- `main.gd` manages the run, controls, camera, score and encounter timing. `walter.gd` handles lane changes, jumping, ducking and stumbles.
+- `hud.gd` draws the menus, instructions and counters. `audio.gd` plays the bundled soundtrack and effects.
+- `art/runner.gd` builds Walter. `art/friends.gd` builds his parents and coordinates encounters. All three use `art/hand.gd` for palms, fingers, thumbs and wrist movement.
+- `art/plumage.gd` models Polly and the owl and animates their wings. `art/wildlife.gd` builds the mammals and controls the cat’s bounding run and the coyote’s gallop. Their strides follow the distance traveled. The legs fold at the knee or elbow and again at the hock or wrist. The animals also react to hazards along their path. The seven stars on Major’s chest form the Big Dipper. He leaves six collectible stars on the path.
+- `art/forest.gd`, `art/props.gd`, `art/log.gd`, `art/kit.gd`, `art/brook.gd` and `art/trail_fx.gd` create the scenery, obstacles and particles.
+- The Compatibility renderer uses `paint.gdshader` for the trail surface, foliage and character lighting. `brook.gdshader` moves the current and shoreline foam. `clearance.gdshader` fades overhead props as they pass the camera. Godot regenerates the `.godot/` cache.
 
-## Changing things
+## Publishing the browser version
 
-Everything is in `index.html`. The numbers that set how hard it is are the
-KNOBS at the top of the script: speed, jump height, duck time, how many trail
-segments a run has, how many tracks a stumble costs, and the chase speed boost.
+GitHub Pages serves the root of `main`. The root page opens the build in `web/`. The desktop project and web version use the same game code.
 
-- `makeRoute()` plans the whole trail: straight segments joined by left and right turns.
-- `fillSegment()` decides where the obstacles, bear tracks and stars go. The `gap`
-  line sets how close together obstacles are.
-- `buildSegment()` builds the 3D world for one segment. Only a few are built at a
-  time, just ahead of Walter.
-- `CAMEOS` lists when each friend appears and what they say. `ACTORS` says how each
-  one moves.
-- `MELODY`, `ROOTS` and `CHORDS` are the music, written as note numbers (60 is
-  middle C). It's in E minor with a heartbeat and a ticking pulse, for suspense.
-  `SFX` holds every sound effect.
-- Characters are built from body parts hung on joints (hip, knee, ankle, shoulder,
-  elbow). `makePerson()` builds Walter, Mom and Dad; the kid and grown-up versions
-  differ in proportions. `poseWalter()` sets his joints for running, jumping,
-  ducking and stumbling.
-- `lumpy()`, `capsule()` and `lathe()` are the sculpting helpers that turn simple
-  shapes into rounded, natural ones.
-- `bearPrint()` draws the paw prints, and the sky colors are in the `sky` shader.
+To refresh the build, install the Godot 4.7.2 export templates, open `project.godot`, and export the **Web** preset to `web/index.html` with debug disabled. Keep thread support off for Pages. Alternatively, run the following from the repository root with Godot on your path.
 
-## Testing in the Claude browser pane
+```sh
+godot --headless --import
+godot --headless --export-release Web web/index.html
+```
 
-Use the `walter` server in `.claude/launch.json` and open
-`http://localhost:8797/`. The pane's file:// view can't download
-Three.js.
+Test the build using a local HTTP server, then commit the source and the updated `web/` files together. The original Three.js game is preserved in [the previous revision](https://github.com/rskilpatrick1/walter-the-wild-game/tree/28dd28d57d46bf089806b823b529120a2103d6b7).
+
+## Credits
+
+Built with [Godot](https://godotengine.org/) and original audio generated with Sound. See the [Godot and third-party notices](GODOT-NOTICES.txt) and the [SIL Open Font License](art/OFL.txt) for Lilita One by Juan Montoreano.

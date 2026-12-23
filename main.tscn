@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1_main"]
+[ext_resource type="Script" path="res://walter.gd" id="2_walter"]
+[ext_resource type="Shader" path="res://art/sky.gdshader" id="3_sky"]
+[ext_resource type="Script" path="res://hud.gd" id="4_hud"]
+
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("3_sky")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 1
+reflected_light_source = 1
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-54, -51, 0)
+shadow_enabled = true
+shadow_blur = 1.6
+shadow_bias = 0.045
+directional_shadow_max_distance = 32.0
+directional_shadow_blend_splits = true
+
+[node name="Forest" type="Node3D" parent="."]
+[node name="Walter" type="Node3D" parent="."]
+script = ExtResource("2_walter")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+current = true
+far = 110.0
+
+[node name="Canvas" type="CanvasLayer" parent="."]
+[node name="HUD" type="Control" parent="Canvas"]
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+script = ExtResource("4_hud")

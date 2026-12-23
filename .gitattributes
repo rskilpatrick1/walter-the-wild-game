@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.ttf binary
+*.wav binary
+*.png binary
+*.wasm binary
+*.pck binary
+web/*.js -text
+web/index.html -text
