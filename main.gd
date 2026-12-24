@@ -28,6 +28,11 @@ var queued:=false
 var tracks:=0
 var stars:=0
 var bumps:=0
+var tower:=false
+var kites:=[]
+var records:=[0,0]
+var next_cheer:=0.
+var cheers:=0
 var best:=0
 var new_best:=false
 var drag_start:=Vector2.ZERO
@@ -55,7 +60,8 @@ func _ready() -> void:
 	forest.prepare()
 	hud.action.connect(on_action)
 	var cfg:=ConfigFile.new()
-	if cfg.load(save_path)==OK: best=int(cfg.get_value("run","score",0))
+	if cfg.load(save_path)==OK:
+		records=[int(cfg.get_value("run","score",0)),int(cfg.get_value("tower","score",0))]
 	build_route(randi())
 	reset()
 
@@ -64,6 +70,7 @@ func build_route(run_seed:int) -> void:
 		$Forest.remove_child(child)
 		child.queue_free()
 	forest.groves.clear()
+	route.tower=tower
 	route.plan(run_seed)
 	forest.plant_ground($Forest,route.legs)
 	for section in route.legs:
@@ -98,6 +105,13 @@ func make_shadow() -> void:
 
 func reset() -> void:
 	state=TITLE
+	best=records[int(tower)]
+	next_cheer=0.
+	cheers=0
+	kites.clear()
+	hud.kites=kites
+	hud.tower=tower
+	hud.records=records
 	index=0
 	leg=route.legs.front()
 	s=0.
@@ -129,8 +143,11 @@ func reset() -> void:
 
 func on_action(which:String) -> void:
 	match which:
-		"play":
-			if played: build_route(randi())
+		"play","tower":
+			var selected:=which=="tower" or (state==HOME and tower)
+			if played or tower!=selected:
+				tower=selected
+				build_route(randi())
 			played=true
 			reset()
 			state=START
@@ -147,6 +164,7 @@ func on_action(which:String) -> void:
 			sound.pause_all(false)
 			hud.show_page("run")
 		"title":
+			tower=false
 			build_route(randi())
 			played=false
 			reset()
@@ -219,6 +237,10 @@ func _notification(what:int) -> void:
 func _unhandled_input(event:InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_2,KEY_KP_2:
+				if state==TITLE: on_action("tower")
+			KEY_1,KEY_KP_1:
+				if state==TITLE: on_action("play")
 			KEY_ENTER,KEY_SPACE,KEY_KP_ENTER:
 				if state in [TITLE,HOME]: on_action("play")
 				elif state==PAUSE: on_action("resume")
@@ -256,9 +278,15 @@ func bump(reason:String, force:=false) -> void:
 	var msg:String={"branch":"Duck under branches","log":"Jump over logs","stream":"Jump over water",
 		"turn":"Turn at the sign","owl":"Duck for the owl"}.get(reason,"Change lanes")
 	if reason in ["rock","stump"]:
-		hud.feedback("Rock!" if reason=="rock" else "Stump!",false,lost)
+		hud.feedback("Rock!" if reason=="rock" else "Barrel!" if leg.bridge else "Stump!",false,lost)
 	else:
 		hud.feedback(msg+("  −%d"%lost if lost else ""),false)
+
+func cheer(word:String) -> void:
+	if (clock<next_cheer and word!="wow") or player.bump_timer>0.: return
+	next_cheer=clock+10.
+	sound.play(word)
+	cheers+=1
 
 func check_trail() -> void:
 	hud.prompt=""
@@ -282,7 +310,10 @@ func check_trail() -> void:
 		if d < -span:
 			ob.done=true
 			if solid: hud.feedback("Great dodge!",true)
-			if ob.kind in ["log","branch","stream"]: hud.feedback("Nice!",true)
+			if ob.kind in ["log","branch","stream"] and not (leg.bridge and ob.kind=="log"):
+				hud.feedback("Nice!",true)
+				if not tower and ob.kind in ["log","stream"] and not friends.who in ["coyote","cat"] and clock>2. and clock>next_cheer+4. and index<route.legs.size()-2:
+					cheer("woo" if cheers%2==0 else "yeah")
 			continue
 		var hit:=false
 		match ob.kind:
@@ -309,17 +340,27 @@ func check_trail() -> void:
 		if it.taken: continue
 		var d:float=it.at-s
 		if it.gift and s>=13.: it.node.show()
-		if d>39 or not it.node.visible: continue
+		if (d>39 and not it.has("kite")) or not it.node.visible: continue
 		if d< -1.:
 			it.node.hide()
 			continue
 		if it.height>0:
 			it.node.rotation.y=.57*sin(clock*3.+it.at)
 			it.node.position.y=it.height+.095*sin(clock*4.+it.at)
+		if it.has("kite"):
+			var catch:=1.-smoothstep(.35,6.8,d)
+			var side:float=1. if it.lane<=0 else -1.
+			it.node.position.x=it.lane*2.+side*.83*catch
+			it.node.position.y+=.29+.22*sin(PI*catch)
+			it.node.rotation.z=-.042*side-.306*side*catch+.095*sin(clock*4.7)
 		if absf(d)>.84 or absf(it.lane*2.-player.position.x)>.95: continue
 		if it.height>0 and absf(player.position.y+.9-it.height)>=1.: continue
 		it.taken=true
 		it.node.hide()
+		if it.has("kite"):
+			kites.append(it.kite)
+			hud.feedback("Kite caught!",true)
+			cheer("yeah" if cheers%2==0 else "woo")
 		if it.height>0: stars+=1
 		else: tracks+=1
 		sound.play("star" if it.height>0 else "paw")
@@ -339,14 +380,16 @@ func start_visit(key:String) -> void:
 				break
 	match key:
 		"polly","return":
-			hud.say("Polly","Follow the glowing bear tracks!" if key=="polly" else "I can see your house!")
+			if tower: hud.say("Polly","Catch a kite on each bridge!" if key=="polly" else "Look! The water tower!")
+			else: hud.say("Polly","Follow the glowing bear tracks!" if key=="polly" else "I can see your house!")
 			sound.play("bird")
 		"owl":
 			hud.say("The Great Wolf Owl","Who’s running through my woods?",2.3)
 			sound.play("owl")
 		"major": hud.say("Major","Some stars for your journey!")
 		"coyote":
-			hud.say("Coyote","Grrr… a little pup all alone?",3.)
+			hud.say("Coyote","Yip, yip! Race you to the bend!",3.)
+			sound.play("yip")
 			sound.play("chase")
 		"cat":
 			hud.say("The cat","Mrrow! Follow me!")
@@ -377,10 +420,12 @@ func visit(dt:float,travel:float) -> void:
 				friends.called=true
 			if friends.t>7.2 and not friends.passed:
 				hud.say("Coyote","Awoooo! You got away!",2.5)
+				sound.play("howl")
+				next_bird=maxf(next_bird,5.2)
 				friends.passed=true
 		"cat","polly":
 			if friends.t>3.6 and not friends.called:
-				sound.play("cat" if friends.who=="cat" else "bird")
+				sound.play("mew" if friends.who=="cat" else "bird")
 				friends.called=true
 
 func finish() -> void:
@@ -389,15 +434,18 @@ func finish() -> void:
 	transition=0.
 	player.model.show()
 	friends.reset()
-	friends.family(0.,clock)
+	if not tower: friends.family(0.,clock)
 	sound.stop_all()
+	if not tower: sound.play("hooray")
 	sound.play("home")
 	var score:=tracks+stars*5
 	new_best=score>best
 	if new_best:
 		best=score
 		var cfg:=ConfigFile.new()
-		cfg.set_value("run","score",best)
+		cfg.load(save_path)
+		records[int(tower)]=best
+		cfg.set_value("tower" if tower else "run","score",best)
 		if cfg.save(save_path)!=OK: push_warning("Could not save this run to disk.")
 	hud.best=best
 	hud.new_best=new_best
@@ -411,13 +459,16 @@ func run(dt:float) -> void:
 		sound.play("jump")
 		spring_at=-1.
 	var prior_s:=s
+	var airborne:bool=player.position.y>0.
 	var step:float=player.advance(dt,(leg.start+s)/route.length,friends.chase,owl_hold())
+	if airborne and player.position.y<=0.: sound.play("land")
 	if s>=dodge_until or absf(player.position.x-2.*recovery_lane)<.18:
 		s+=step
 	check_trail()
 	visit(dt,s-prior_s)
+	if tower and leg.turn==0 and s>25. and prior_s<=25.: cheer("wow")
 	next_bird-=dt
-	if next_bird<=0. and friends.who=="":
+	if next_bird<=0. and friends.who=="" and not sound.players.howl.playing:
 		sound.play("bird")
 		next_bird=randf_range(6.,10.)
 	if turn_zone(): player.lane=0
@@ -440,16 +491,23 @@ func frame_camera(t: float) -> void:
 	camera.fov = lerpf(35.,59.,t)
 	camera.position = Vector3(lerpf(-1.42,player.position.x*.32,t),lerpf(1.25,3.94,t),player.position.z+lerpf(4.18,6.05,t))
 	camera.rotation = Vector3(lerpf(-.046,-.276,t),lerpf(-.088,0.,t),0)
+	if tower and leg.turn==0:
+		camera.rotation.x+=.145*smoothstep(13.,57.,s)
 	if state==HOME:
-		var f := smoothstep(0.,1.34,transition)
+		var f := smoothstep(.59,2.06,transition) if tower else smoothstep(0.,1.34,transition)
 		camera.position = Vector3(lerpf(home_start*.32,-1.98,f),lerpf(3.94,1.69,f),player.position.z+lerpf(6.05,5.49,f))
 		camera.rotation = Vector3(lerpf(-.276,.009,f),-.069*f,0)
 		camera.fov = lerpf(59.,44.,f)
+		if tower:
+			camera.position=Vector3(lerpf(home_start*.32,-.57,f),lerpf(3.94,1.28,f),lerpf(6.05,4.56,f))
+			camera.rotation=Vector3(lerpf(-.131,.056,f),-.022*f,0.)
+			camera.fov=lerpf(59.,43.,f)
 
 
 func _physics_process(dt:float) -> void:
 	if state==PAUSE: return
 	clock+=dt
+	if tower: forest.lookout.lake.set_shader_parameter("seconds",clock)
 	props.brook.water.set_shader_parameter("seconds",clock)
 	forest.Kit.material(4).set_shader_parameter("breeze",clock)
 	transition+=dt
@@ -467,15 +525,18 @@ func _physics_process(dt:float) -> void:
 				hud.show_page("run")
 		RUN:
 			run(dt)
-			if leg.turn==0 and state==RUN:
+			if not tower and leg.turn==0 and state==RUN:
 				friends.family(0.,clock,maxf(0.,leg.size-s))
 		HOME:
-			var f:=smoothstep(0.,1.12,transition)
+			var f:=smoothstep(.52,1.91,transition) if tower else smoothstep(0.,1.12,transition)
 			player.position.x=lerpf(home_start,0.,f)
 			player.position.y=move_toward(player.position.y,0.,dt*5.)
 			player.model.rotation.y=lerpf(PI,-.12,f)
-			player.model.pose(dt,1.-f,0.,0.,0.,f>.65)
-			friends.family(f,clock)
+			player.model.pose(dt,1.-smoothstep(0.,.43,transition) if tower else 1.-f,0.,0.,0.,f>.65)
+			if not tower: friends.family(f,clock)
+			else:
+				forest.fly(kites,clock,transition)
+				if transition>=1.63 and transition-dt<1.63: sound.play("hooray")
 	var dist:float=leg.start+s
 	rig.transform=route.frame(index,s)
 	forest.follow(index,s)
@@ -490,6 +551,7 @@ func _physics_process(dt:float) -> void:
 		slippers[i].position=Vector3(foot.x,.016,foot.z)
 		slippers[i].scale=Vector3(.421*contact,1.,.584*contact)
 	var pulse:=smoothstep(0.,.28,player.safe)*(.5+.5*sin(player.safe*18.)) if state==RUN else 0.
+	forest.Kit.material(21).set_shader_parameter("pulse",pulse)
 	forest.Kit.material(3).set_shader_parameter("pulse",pulse)
 	frame_camera(t)
 	hud.update_run(tracks,stars,dist/route.length)

@@ -5,7 +5,7 @@ var muted:=false
 var music:=true
 
 func _ready() -> void:
-	for key in ["theme","owl","jump","bump","splash","home","chase","bird","bear","cat","paw","star","click"]:
+	for key in ["theme","owl","jump","land","bump","splash","home","chase","bird","bear","cat","mew","yip","howl","woo","hooray","yeah","wow","paw","star","click"]:
 		var path:String="res://audio/"+key+".wav"
 		var source:AudioStreamWAV
 		if FileAccess.file_exists(path): source=AudioStreamWAV.load_from_file(path)
@@ -22,7 +22,7 @@ func _ready() -> void:
 
 func volume() -> void:
 	for k in players:
-		var db:float={"theme":-14.,"chase":-10.,"paw":-17.,"star":-15.,"click":-21.,"jump":-11.}.get(k,-7.)
+		var db:float={"theme":-14.,"cat":4.,"mew":1.,"yip":3.,"howl":-3.5,"woo":-5.,"hooray":0.,"wow":-5.,"yeah":-1.,"home":-15.,"chase":-13.,"paw":-19.,"star":-15.,"click":-24.,"jump":-4.,"land":-7.}.get(k,-7.)
 		players[k].volume_db=-80. if muted or (not music and k in ["theme","chase"]) else db
 
 func play(key:String) -> void:

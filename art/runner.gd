@@ -7,6 +7,7 @@ const GOLD := Color("ffb22b")
 const DENIM := Color("31599a")
 var hips := Node3D.new()
 var chest := Node3D.new()
+var hair:=preload("res://art/hair.gd").new()
 var head := Node3D.new()
 var arms := []
 var elbows:=[]
@@ -60,30 +61,7 @@ func build_face() -> void:
 			var z := .429*sqrt(1.-pow(x/.465,2)-pow(y/.455,2))
 			face.ball(Vector3(s*x,y,z+.011),Vector3.ONE*.008,Color("bc5c33"))
 	face.smile(Vector3(0,-.19,.389),.122,.046,Color("6a3029"))
-	# The darker foundation shows through in the part and at the nape.
-	face.ball(Vector3(0,.17,-.068),Vector3(.508,.414,.473),Color("ed911a"),Vector3.ZERO,28)
-	face.ball(Vector3(0,.028,-.154),Vector3(.48,.385,.36),Color("cd681a"),Vector3.ZERO,22)
-	for i in 13:
-		var a:float=(i-6)*.291
-		var n:=Vector3(sin(a),0,-cos(a))
-		var side:=Vector3(cos(a),0,sin(a))
-		var rise:=.048*cos(i*4.3)
-		face.lock(n*.229+Vector3.UP*.427,n*.735+side*.071+Vector3.UP*.03,n*.381+side*.154-Vector3.UP*(.223+rise-.137*smoothstep(1.11,1.82,absf(a))),n,.135,.083,Color("f6971c") if i%3 else Color("ffab25"))
-	for i in 12:
-		var a:float=(i-5.5)*.32
-		var n:=Vector3(sin(a),0,-cos(a))
-		var side:=Vector3(cos(a),0,sin(a))
-		face.lock(Vector3(.1,.54,-.06),n*.737+Vector3.UP*.48,n*.546+side*.114+Vector3.UP*(.004+.092*sin(3.8*i)),n+Vector3.UP*.41,.157,.095,GOLD if i%3 else Color("ffc237"))
-	for s in [-1.,1.]:
-		face.lock(Vector3(s*.205,.489,.184),Vector3(s*.554,.293,.268),Vector3(s*.427,-.056,.18),Vector3(s,0,1),.13,.078,GOLD)
-	# A swept fringe that breaks the outline in front of the ears.
-	for i in 4:
-		var x:=.301-.128*i
-		var tip:=.059-.124*i
-		face.lock(Vector3(x-.053,.477,.092),Vector3(x+.048,.406+i*.039,.507),Vector3(tip,.137+.025*i,.433-.76*tip*tip),Vector3(0,.52,1),.142,.074,Color("ffc039") if i%2 else GOLD)
-	face.lock(Vector3(.084,.524,.13),Vector3(.426,.415,.44),Vector3(.383,.151,.294),Vector3(.33,.5,1),.114,.067,Color("ffaf25"))
-	face.lock(Vector3(.107,.455,-.114),Vector3(.026,.785,0),Vector3(-.237,.625,.12),Vector3.UP,.097,.061,GOLD)
-	face.lock(Vector3(.116,.44,-.1),Vector3(.119,.696,-.08),Vector3(.262,.642,.035),Vector3.UP,.066,.045,Color("ffca38"))
+	hair.style(head,face)
 	face.mount(head,3)
 	gaze.mount(eyes,3)
 
@@ -151,6 +129,7 @@ func build_limbs(s: float) -> void:
 func pose(dt: float, pace: float, jump: float, lean: float, bump: float, greeting: bool) -> void:
 	clock += dt
 	stride += dt*pace*15.
+	hair.move(dt,clock,stride,pace,jump,lean)
 	var wave := sin(stride)
 	var air := smoothstep(0.,.42,jump)
 	welcome=move_toward(welcome,1. if greeting else 0.,dt*4.)

@@ -10,6 +10,8 @@ const LIGHT:=Color("fff6ad")
 const LEAF:=Color("387954")
 
 func prepare() -> void:
+	lib.barrel=preload("res://art/lookout.gd").barrel()
+	for i in 3: lib["kite%d"%i]=preload("res://art/lookout.gd").kite(i)
 	var m:=Kit.new()
 	# A split granite boulder with a moss shelf and a scree apron.
 	var granite:=Color("626478")
@@ -156,13 +158,13 @@ func layout(root: Node3D, leg: Dictionary) -> void:
 			ob.node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
 			for lane in ob.lanes:
-				var item:=place(root,ob.kind,Vector3(lane*2.,0,-ob.at))
+				var item:=place(root,"barrel" if leg.bridge else ob.kind,Vector3(lane*2.,0,-ob.at))
 				item.rotation.y=.494*sin(ob.at*3.1+lane*2.4)
 				Kit.contact(root,Vector3(lane*2.,0,-ob.at),2.66,1.86)
 	for it in leg.loot:
 		var is_star:bool=it.height>0
 		var p:=Vector3(it.lane*2.,it.height if is_star else .18,-it.at)
-		var item:=place(root,"star" if is_star else "track",p)
+		var item:=place(root,"kite%d"%it.kite if it.has("kite") else "star" if is_star else "track",p)
 		if not is_star:
 			item.rotation.x=-1.04
 			item.rotation.y=.15*sin(it.at*1.2)

@@ -47,6 +47,9 @@ func bake() -> void:
 	groups.clear()
 
 var groves := []
+var lookout:=preload("res://art/lookout.gd").new()
+func fly(caught:Array,clock:float,t:float) -> void:
+	lookout.fly(caught,clock,t)
 
 func prepare() -> void:
 	rng.seed=69069
@@ -75,7 +78,7 @@ func follow(index: int, s: float) -> void:
 	var dist:float=groves[index].start+s
 	for i in groves.size():
 		var grove:Dictionary=groves[i]
-		grove.root.visible=abs(i-index)<=1 and (i>=index or s<18)
+		grove.root.visible=abs(i-index)<=1 and (i>=index or s<18) and (i<=index or grove.start-dist<65.)
 		if not grove.root.visible: continue
 		if grove.has("gate"): grove.gate.visible=dist-grove.start<grove.gate_at+7.
 		for n in grove.sections:
@@ -110,6 +113,13 @@ func ground(index:int,s:float) -> void:
 	material.set_shader_parameter("season",Vector3(1.+.32*ochre,1.-.109*ochre,1.-.12*ochre))
 	if index==active_leg: return
 	active_leg=index
+	var axis:Vector3=-leg.frame.basis.z
+	var start:Vector3=leg.frame.origin
+	var edge:=axis.dot(start)
+	var void_range:=Vector2(9999.,10000.)
+	if leg.bridge: void_range=Vector2(edge+23.,edge+80.6)
+	if leg.tower and not leg.turn: void_range=Vector2(edge+leg.size+2.3,9999.)
+	material.set_shader_parameter("gap",Vector4(axis.x,axis.z,void_range.x,void_range.y))
 	var roads:=PackedVector4Array()
 	for i in range(index-1,index+2):
 		if i<0 or i>=itinerary.size(): continue
@@ -134,12 +144,16 @@ func grow(parent: Node3D, leg: Dictionary) -> void:
 	for s in [-1.,1.]:
 		for i in range(-3 if i_leg==0 else 2,ceili((length-6.)/4.)):
 			var z := -i*4.+rng.randf_range(-1.,1.)
+			if leg.bridge and -z>18. and -z<85.: continue
+			if leg.tower and not leg.turn and -z>length-19.: continue
 			var zone := 0 if i_leg<5 else (1 if i_leg<10 else 2)
+			if leg.tower: zone=1 if i_leg<3 else 0 if i_leg<8 else 2
 			for row in 3:
 				var x := 5.34+row*5.6+rng.randf_range(.21,4.34)
 				if i_leg==4 and s>0 and absf(z+47)<4 and x<9: continue
 				var tree := "oak%d"%(zone*2+i%2) if i>=0 else "oak1"
-				if row==2: tree="ridge%d"%zone
+				if leg.tower and row==0 and i%3!=0: tree="pine%d"%zone
+				elif row==2: tree="ridge%d"%zone
 				elif rng.randf()<.19: tree="pine%d"%zone
 				elif row==1 and i%3!=0: tree="ridge%d"%zone
 				var sz:=rng.randf_range(.81,1.268)+.224*row
@@ -166,14 +180,18 @@ func grow(parent: Node3D, leg: Dictionary) -> void:
 				if rng.randf()<.215:
 					add("bloom%d"%rng.randi_range(0,2),loc,rng.randf_range(.62,1.18),rng.randf()*TAU)
 		for i in range(7, int((length-7.)/1.06)):
+			if leg.bridge and i*1.22>21. and i*1.22<83.: continue
+			if leg.tower and not leg.turn and i*1.22>length: continue
 			add("tuft",Vector3(s*rng.randf_range(3.27,3.81),0,-i*1.22),rng.randf_range(.4,.79),rng.randf()*TAU)
+		if leg.bridge: continue
 		for i in range(3,int((length-14.)/6.)):
 			add("bush0",Vector3(s*rng.randf_range(19.,27.),-.2,-i*6.),rng.randf_range(2.5,5.5))
 
 	# A staggered understory behind the trunks hides the flat horizon.
 		for j in range(2,int((length-15.)/11.)+1):
 			add("hill",Vector3(s*(27.+3.*cos(j*7.18)),0,-j*11.),1.32+.291*sin(j),PI*.5+.247*cos(j))
-	if i_leg==0 or i_leg in [5,10,13]: add("gate",Vector3(0,0,-11 if i_leg!=13 else -length+10))
+	if leg.bridge: lookout.crossing(parent,[1,5,9].find(i_leg))
+	if i_leg==0 or (not leg.tower and i_leg in [5,10,13]): add("gate",Vector3(0,0,-11 if i_leg!=13 else -length+10))
 	add("sign",Vector3(-3.96,0,-18))
 	if leg.turn:
 		for j in range(-2,3):
@@ -190,6 +208,16 @@ func grow(parent: Node3D, leg: Dictionary) -> void:
 			for j in range(-2,3):
 				add("bush1",Vector3(side*x,0,-length+j*2.),1.63,j)
 				add("oak1" if j%2==0 else "ridge0",Vector3(side*(x+4.),0,-length+j*3.6),1.3+.283*sin(3.*j),j)
+	elif leg.tower:
+		lookout.build(parent,length)
+		for j in range(-5,6):
+			add("end_fence",Vector3(j*4.,0,-length-1.84),1.,PI*.5)
+		for side in [-1.,1.]:
+			for j in 32:
+				var p:=Vector3(side*(2.26+absf(sin(j*2.91))*4.02),0,-length-.87+j*.48)
+				add("bloom%d"%(j%3),p,1.42+.38*sin(j),j)
+				add("tuft",p,1.3,j)
+				if j%4==0: add("bush1",p+Vector3(side*3.,0,0),1.35,j)
 	else:
 		add("home",Vector3(0,0,-length-7.))
 		for j in range(-10,11):

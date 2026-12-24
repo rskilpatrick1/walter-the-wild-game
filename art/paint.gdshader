@@ -6,8 +6,11 @@ uniform int surface = 0;
 uniform mat4 to_body = mat4(1.);
 varying vec3 coat;
 uniform sampler2D brush: repeat_enable, filter_linear_mipmap;
+uniform float rebound;
+uniform vec3 toss;
 uniform float pulse=0.;
 uniform float breeze = 0.;
+uniform vec4 gap;
 uniform vec4 road[5];
 uniform vec3 season = vec3(1.);
 varying vec3 world;
@@ -32,7 +35,7 @@ float softer(float a,float b){
 }
 void vertex(){
 	local=VERTEX;
-	if(surface>=10) {
+	if(surface>=10 && surface<20) {
 		coat=surface<12 ? local : (to_body*vec4(local,1.)).xyz;
 		// Blend the shoulder and haunch shading into the curvature of the rib cage.
 		if(surface>=12) {
@@ -45,6 +48,17 @@ void vertex(){
 			NORMAL=normalize(mix(NORMAL,normalize(outward*mat3(to_body)),blend*.874));
 		}
 	}
+	if(surface==21){
+		float w=COLOR.a;
+		float nape=1.-smoothstep(-.2,.19,local.y);
+		float delay=sin(local.x*22.+11.*local.z);
+		vec2 flare=normalize(local.xz+vec2(.0001))*w*nape*(.069*toss.z+.84*toss.y+.64*delay*rebound);
+		VERTEX.xz+=flare;
+		VERTEX.y+=w*(.31*nape+.15)*delay*rebound;
+		float flutter=.012*sin(13.*breeze+8.*local.x+6.*local.z);
+		VERTEX+=w*vec3(toss.x+flutter,toss.y+flutter*(1.+toss.z),-.062*toss.z-.21*toss.y);
+		NORMAL=normalize(NORMAL+vec3(.08*toss.x,.9*toss.y,-.023*toss.z)*w);
+	}
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	tag=COLOR.a;
 	if(surface==4 && tag<.7) {
@@ -55,6 +69,7 @@ void vertex(){
 	float d=distance(world,CAMERA_POSITION_WORLD);
 	distance_from_eye=d;
 	mist=.37*smoothstep(6.,37.,d)+.63*smoothstep(22.,67.,d);
+	if(surface==20) mist=.13*smoothstep(15.,53.,d)+.87*smoothstep(40.,143.,d);
 	haze=mix(vec3(.49,.754,.779),vec3(1.,.941,.735),.66*smoothstep(10.,59.,d)+.3*smoothstep(1.,9.,world.y));
 }
 vec3 landscape(vec2 p){
@@ -82,6 +97,8 @@ vec3 landscape(vec2 p){
 void fragment(){
 	vec3 pigment=pow(max(COLOR.rgb,vec3(.00001)),vec3(.946));
 	if(surface==1){
+		float along=dot(world.xz,gap.xy);
+		if(along>gap.z && along<gap.w) discard;
 		pigment=landscape(world.xz);
 	} else if(surface==4){
 		// Striations run vertically down bark. Leaves and stone carry shorter marks.
@@ -113,7 +130,7 @@ void fragment(){
 		float hair=.54*n(uv*vec2(47.4,8.3))+.46*n(uv*vec2(71.2,9.8));
 		pigment*=.59+.391*undercoat+.438*hair;
 	}
-	if(surface>=10){
+	if(surface>=10 && surface<20){
 		// The coat continues across the moving joints in torso coordinates.
 		vec3 p=coat;
 		vec2 uv=vec2(p.y-.27*p.z+.77*abs(p.x),p.z+.35*p.x);
@@ -184,7 +201,7 @@ void light(){
 		c+=rim*vec3(.274,.225,.142);
 		c+=.049*vec3(1.,.473,.119)*(1.-sky);
 		if(surface==2) c=pigment_color*(.814+.252*portrait)+.097*edge;
-		if(surface==3) c=mix(c,vec3(1.,.874,.398),pulse*(.32+.53*edge));
+		if(surface==3 || surface==21) c=mix(c,vec3(1.,.874,.398),pulse*(.32+.53*edge));
 	}
 	DIFFUSE_LIGHT+=pow(max(mix(c,haze,mist),vec3(0.)),vec3(1.86));
 }

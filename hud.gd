@@ -13,6 +13,9 @@ var elapsed := 0.
 var distance := 0.
 var count := 0
 var stars:=0
+var tower:=false
+var kites:=[]
+var records:=[0,0]
 var best:=0
 var totals:=[]
 var new_best:=false
@@ -59,7 +62,7 @@ func _ready() -> void:
 	wash.gradient = Gradient.new()
 	wash.gradient.colors = PackedColorArray([Color("042b38ac"),Color("042b3800")])
 	wash.fill_to = Vector2(.68,0)
-	for key in ["play","resume","pause","title","mute","music"]:
+	for key in ["play","tower","resume","pause","title","mute","music"]:
 		var b := Button.new()
 		b.flat = true
 		b.focus_mode = Control.FOCUS_NONE
@@ -91,7 +94,11 @@ func show_page(value: String) -> void:
 	bursts.clear()
 	for b in buttons.values(): b.hide()
 	match value:
-		"title": place("play",348,475,323,92)
+		"title":
+			place("play",200,475,274,93)
+			place("tower",500,475,274,93)
+			buttons.play.accessibility_name="Run home"
+			buttons.tower.accessibility_name="Tower trail"
 		"run": place("pause",1210,64,78,78)
 		"pause":
 			place("resume",640,386,318,86)
@@ -130,7 +137,7 @@ func _process(dt: float) -> void:
 	last_star=maxf(0.,last_star-dt)
 	audio_notice-=dt
 	if page=="run": speech-=dt
-	if page=="home" and elapsed>=1.32 and not buttons.play.visible:
+	if page=="home" and elapsed>=(2.09 if tower else 1.32) and not buttons.play.visible:
 		place("play",326,506,358,86)
 		place("title",326,609,238,56)
 	note_age+=dt
@@ -363,6 +370,32 @@ func portrait(p:Vector2, name_:String) -> void:
 		if not cat: draw_circle(p+Vector2(0,10),11,cream,true,-1,true)
 		draw_circle(p+Vector2(0,7),5,Color("ff94ac") if cat else dark,true,-1,true)
 
+func kite(p:Vector2,i:int,full:bool) -> void:
+	var color:Color=[Color("ff6953"),GOLD,MINT][i] if full else Color("41646a")
+	var a:=p-Vector2(0,20)
+	var b:=p+Vector2(16,-4)
+	var c:=p+Vector2(0,20)
+	var d:=p-Vector2(16,4)
+	draw_polyline(PackedVector2Array([a,b,c,d,a]),MILK if full else Color("7aa49c"),4,true)
+	poly([a,b,c,d],color)
+	poly([d,a,p-Vector2(0,4)],MILK if full else Color("53787a"))
+	poly([p-Vector2(0,4),b,c],color.darkened(.2))
+
+func route_button(i:int) -> void:
+	var b:Button=buttons[["play","tower"][i]]
+	var p:=b.position+b.size*.5+Vector2(0,4 if b.button_pressed else -4 if b.is_hovered() else 0)
+	var size_:Vector2=b.size
+	var tint:=GOLD if i==0 else MINT
+	pill(p+Vector2(0,5),size_+Vector2(12,16),DEEP,31)
+	pill(p+Vector2(0,7),size_,Color("d86a1f") if i==0 else JADE,27)
+	pill(p-Vector2(0,3),size_,MILK,27)
+	pill(p,size_-Vector2(4,7),tint.lightened(.24 if b.is_hovered() else 0.),25)
+	var q:=p-Vector2(105,0)
+	draw_circle(q,19,INK,true,-1,true)
+	word(str(i+1),q,24,MILK)
+	word("Run Home" if i==0 else "Tower Trail",p+Vector2(20,-11),38,INK)
+	word("Best   %s"%records[i] if records[i] else ("Find Mom & Dad" if i==0 else "Catch 3 kites"),p+Vector2(18,23),22,INK)
+
 func top_bar() -> void:
 	pill(Vector2(176,64),Vector2(279,58),Color("092f36f4"))
 	draw_circle(Vector2(70,63),33,INK,true,-1,true)
@@ -382,7 +415,15 @@ func top_bar() -> void:
 		draw_circle(Vector2(435+410./3*i,58),4,INK,true,-1,true)
 	var tip:=Vector2(435+fill,58)
 	coin(tip,19)
-	home_icon(Vector2(853,57))
+	if tower:
+		var q:=Vector2(853,57)
+		draw_circle(q,30,INK,true,-1,true)
+		for side in [-1.,1.]: draw_line(q+Vector2(side*9,17),q+Vector2(-side*8,1),MILK,3,true)
+		pill(q,Vector2(24,14),MILK,3)
+		poly([q+Vector2(-16,-6),q+Vector2(0,-18),q+Vector2(16,-6)],ORANGE)
+		pill(Vector2(1033,61),Vector2(158,60),INK)
+		for i in 3: kite(Vector2(984+i*49,62),i,i in kites)
+	else: home_icon(Vector2(853,57))
 	var pause_p:=Vector2(1210,64)
 	draw_circle(pause_p,34,DEEP,true,-1,true)
 	draw_circle(pause_p,29,MINT if buttons.pause.is_hovered() else MILK,true,-1,true)
@@ -407,15 +448,16 @@ func run_page() -> void:
 		word(hint,Vector2(cx+25 if hint!=prompt or hint=="Stay low!" else cx,144),38,GOLD)
 	if speech>0:
 		var w:=maxf(419.,face.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,31).x+147.)
+		var x:=314 if tower and speaker=="Polly" and distance>.9 else 640
 		var y:=642.+116.*(1.-smoothstep(0.,.185,minf(speech_age,speech)))
-		pill(Vector2(640,y+4),Vector2(w+3,100),DEEP,48)
-		pill(Vector2(640,y),Vector2(w,96),INK,48)
-		portrait(Vector2(640-w*.5+48,y),speaker)
-		word(speaker,Vector2(678,y-21),24,GOLD)
-		word(line,Vector2(678,y+17),31,MILK)
+		pill(Vector2(x,y+4),Vector2(w+3,100),DEEP,48)
+		pill(Vector2(x,y),Vector2(w,96),INK,48)
+		portrait(Vector2(x-w*.5+48,y),speaker)
+		word(speaker,Vector2(x+38,y-21),24,GOLD)
+		word(line,Vector2(x+38,y+17),31,MILK)
 	elif distance<.013:
 		controls(Vector2(640,647))
-	if note_age<(.62 if good else 1.12) and note!="" and speech<=0:
+	if note_age<(1.28 if note=="Kite caught!" else .62 if good else 1.12) and note!="" and speech<=0:
 		var p:=Vector2(640,639.-16*note_age)
 		var w:=face.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,32).x+84
 		if lost_tracks>0:
@@ -452,11 +494,9 @@ func _draw() -> void:
 		"title":
 			draw_texture_rect(wash,Rect2(0,0,1280,720),false)
 			logo()
-			primary("play","Play")
+			route_button(0)
+			route_button(1)
 			controls(Vector2(348,620))
-			if best>0:
-				pill(Vector2(1143,655),Vector2(205,53),INK)
-				word("Best   %d"%best,Vector2(1143,655),28,GOLD)
 		"run": run_page()
 		"pause":
 			draw_rect(Rect2(0,0,1280,720),Color("052c3caa"))
@@ -479,7 +519,7 @@ func _draw() -> void:
 			if not buttons.play.visible: return
 			draw_texture_rect(wash,Rect2(0,0,1280,720),false)
 			confetti()
-			logo_word("Home!",Vector2(320,115),111,GOLD,ORANGE,-.04)
+			logo_word("Lookout!" if tower else "Home!",Vector2(320,115),92 if tower else 111,GOLD,ORANGE,-.04)
 			pill(Vector2(326,316),Vector2(489,229),INK,37)
 			paw(Vector2(136,247),18,MINT)
 			star(Vector2(136,295),21,GOLD,5)
@@ -491,6 +531,9 @@ func _draw() -> void:
 			var result:="No stumbles!" if bumps==0 else ("1 stumble" if bumps==1 else "%d stumbles"%bumps)
 			word("%d points   •   %s"%[count+5*stars,result],Vector2(326,355),28,MILK)
 			word("New best!" if new_best else "Best   %d"%best,Vector2(326,395),30,GOLD)
+			if tower:
+				pill(Vector2(326,192),Vector2(176,52),INK)
+				for i in 3: kite(Vector2(274+i*52,190),i,i in kites)
 			primary("play","Play again")
 			secondary()
 	if audio_notice>0 and page!="pause":
